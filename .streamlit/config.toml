@@ -1,21 +1,25 @@
 [theme]
 base = "dark"
-primaryColor = "#38BDF8"
-backgroundColor = "#0B1220"
-secondaryBackgroundColor = "#111C2E"
-textColor = "#E5EDF8"
+primaryColor = "#7DD3FC"
+backgroundColor = "#090B10"
+secondaryBackgroundColor = "#11151C"
+textColor = "#D7DEE8"
 font = "sans serif"
 showWidgetBorder = true
 showSidebarBorder = true
-greenColor = "#34D399"
-redColor = "#F87171"
-yellowColor = "#FBBF24"
-chartCategoricalColors = ["#38BDF8", "#34D399", "#A78BFA", "#F87171", "#FBBF24"]
-dataframeBorderColor = "#26364C"
-dataframeHeaderBackgroundColor = "#17243A"
-dataframeHeaderTextColor = "#E5EDF8"
+greenColor = "#6EE7B7"
+redColor = "#FDA4AF"
+yellowColor = "#FCD34D"
+blueColor = "#7DD3FC"
+grayColor = "#94A3B8"
+chartCategoricalColors = ["#7DD3FC", "#6EE7B7", "#C4B5FD", "#FDA4AF", "#FCD34D"]
+borderColor = "#27303B"
+dataframeBorderColor = "#27303B"
+dataframeHeaderBackgroundColor = "#171C24"
+dataframeHeaderTextColor = "#D7DEE8"
+baseRadius = "small"
 
 [theme.sidebar]
-backgroundColor = "#0B1220"
-secondaryBackgroundColor = "#111C2E"
-textColor = "#E5EDF8"
+backgroundColor = "#0D1016"
+secondaryBackgroundColor = "#151A22"
+textColor = "#D7DEE8"

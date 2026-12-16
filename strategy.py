@@ -77,6 +77,14 @@ def load_market_data(data_dir: str | Path) -> dict[str, pd.DataFrame]:
 
     market_data = {}
     for file in files:
+        # Metadata caches (for example SAHI's instrument master) are not price
+        # series and must never enter the strategy calculations.
+        try:
+            columns = pd.read_csv(file, nrows=0).columns
+        except (OSError, pd.errors.ParserError):
+            continue
+        if not {"Date", "Open", "High", "Low", "Close"}.issubset(columns):
+            continue
         market = file.parent.name.upper()
         if market == "BSE":
             exchange, index_name = "BSE", "SENSEX"
@@ -86,6 +94,8 @@ def load_market_data(data_dir: str | Path) -> dict[str, pd.DataFrame]:
             exchange, index_name = "NSE", "NIFTY 50"
         key = f"{exchange}/{index_name}/{file.stem}"
         market_data[key] = prepare_data(pd.read_csv(file))
+    if not market_data:
+        raise ValueError(f"No OHLC price CSV files found in {root.resolve()}")
     return market_data
 
 

@@ -17,8 +17,8 @@ streamlit run dashboard.py
 Open `http://localhost:9000` in your browser. Stop the dashboard with
 Control-C in Terminal.
 
-The macOS scheduled dashboard runs Monday–Friday from 09:00 to 11:00 IST.
-Market-history refresh is limited to that same 09:00–11:00 IST window.
+The macOS scheduled dashboard runs daily from 09:00 to 15:00 IST on port 9000.
+Market-history refresh remains limited to the 09:00–11:00 IST window.
 
 The dashboard uses a dark financial-workstation theme configured in
 `.streamlit/config.toml`.
@@ -31,31 +31,31 @@ downloaded files are local and excluded from Git, so download them on each
 computer. The signal scan needs sufficient warm-up history for its 52-week
 range and 220-session EMA.
 
-NIFTY 50 and SENSEX refreshes use Groww's daily historical-candle API, fetched
-in chunks that respect Groww's 180-day per-request limit. Nasdaq-100 history
-continues to use Yahoo Finance because Groww's Trading API does not cover US
-exchanges. The dashboard identifies the data source for each symbol.
+NIFTY 50 and SENSEX analysis refreshes use SAHI's daily historical-candle API.
+Nasdaq-100 history continues to use Yahoo Finance. Groww remains reserved for
+the portfolio tab's account holdings and live holding quotes. The dashboard
+identifies the data source for each symbol.
 
 The Nasdaq-100 ticker universe is in `nasdaq100_symbols.csv`. It follows
 Nasdaq's published constituent list and is adjusted for Nasdaq's announced
 2026 additions and replacements. Constituent membership can change separately
 from the daily price refresh, so update this file after future index changes.
 
-## Groww API credentials
+## SAHI and Groww credentials
 
-Groww API access is required to refresh NSE/BSE market history and fetch current
-stock holdings. Market screening can still use previously downloaded CSVs
-without Groww credentials. Nasdaq-100 refreshes use Yahoo Finance. To configure
-Groww access, copy the example file and edit it locally:
+SAHI market-data access is required to refresh NSE/BSE analysis history. Groww
+is used only for current account holdings and holding quotes. To configure both
+providers, copy the example file and edit it locally:
 
 ```bash
 cp .env.example .env
 ```
 
-Set either `GROWW_ACCESS_TOKEN`, or both `GROWW_API_KEY` and
-`GROWW_API_SECRET` in `.env`. Use only one authentication flow. Access tokens
-expire according to the date shown in Groww; replace an expired token and
-restart Streamlit. Never put real credentials in Python files or commit `.env`.
+Set `SAHI_KEY_ID` and `SAHI_API_SECRET` for market analysis, and either
+`GROWW_ACCESS_TOKEN` or both `GROWW_API_KEY` and `GROWW_API_SECRET` for holdings.
+A regular SAHI key must be approved in the SAHI dashboard each trading day;
+use a TOTP key for unattended scheduled refreshes. Never put real credentials
+in Python files or commit `.env`.
 
 ## Telegram signal alerts
 

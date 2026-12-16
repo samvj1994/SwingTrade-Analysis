@@ -170,17 +170,16 @@ def fetch_current_stock_positions() -> dict[str, object]:
     }
 
 
-st.set_page_config(page_title="Swing Trading Dashboard", layout="wide")
-st.title("Swing trader workspace")
-st.caption("Daily swing setups across NSE, BSE, and Nasdaq-100 · Rule-based signals, position selection, and portfolio monitoring.")
+st.set_page_config(page_title="Swing Trading Dashboard", page_icon=":material/monitoring:", layout="wide")
+st.title("Swing analysis")
+st.caption("A focused daily view of trend, breakout, and pullback setups.")
 
 with st.sidebar:
-    st.header("Market universe")
+    st.header("Scan")
     selected_exchange = st.selectbox("Scan market", ["All", "NSE", "BSE", "NASDAQ"])
-    st.caption("NSE/BSE refreshes use Groww; Nasdaq-100 uses Yahoo Finance because Groww does not support US exchanges.")
-    st.divider()
-    st.header("Market data")
-    st.caption("Groww API access is required to refresh NSE/BSE history. Daily history is downloaded in 180-day chunks.")
+    st.caption("SAHI powers analysis. Groww is used for holdings.")
+    st.header("Refresh data")
+    st.caption("SAHI market-data access is required to refresh NSE/BSE history. Groww is used only for account holdings.")
     fetch_start = st.date_input("Data start date", value=date(2024, 1, 1), format="DD-MM-YYYY", help="Use at least one year of warm-up data before the backtest start date for the 220-day EMA and 52-week conditions.")
     fetch_end = st.date_input("Data end date (inclusive)", value=date.today(), format="DD-MM-YYYY")
     if st.button("Refresh all NIFTY 50 data", type="primary", use_container_width=True):
@@ -193,7 +192,7 @@ with st.sidebar:
                 result = subprocess.run([
                     sys.executable, str(BASE_DIR / "download_nifty50_data.py"),
                     "--start", str(fetch_start), "--end", end_exclusive.strftime("%Y-%m-%d"),
-                    "--suffix", ".NS", "--provider", "groww",
+                    "--suffix", ".NS", "--provider", "sahi",
                 ], capture_output=True, text=True)
             if result.returncode:
                 st.error(result.stderr or result.stdout)
@@ -211,7 +210,7 @@ with st.sidebar:
                     "--start", str(fetch_start), "--end", end_exclusive.strftime("%Y-%m-%d"),
                     "--symbols-file", str(BASE_DIR / "sensex_symbols.csv"),
                     "--output-dir", str(SENSEX_DIR), "--suffix", ".BO",
-                    "--provider", "groww",
+                    "--provider", "sahi",
                 ], capture_output=True, text=True)
             if result.returncode:
                 st.error(result.stderr or result.stdout)
@@ -304,7 +303,7 @@ if telegram_error:
 
 tab_screen, tab_journal, tab_groww = st.tabs([
     ":material/radar: Market scan",
-    ":material/edit_note: Trade journal",
+    ":material/edit_note: My holdings",
     ":material/account_balance_wallet: Portfolio",
 ])
 with tab_screen:
@@ -316,13 +315,13 @@ with tab_screen:
         ranked = all_ranked if selected_exchange == "All" else all_ranked[all_ranked["Exchange"] == selected_exchange]
         qualified = ranked[ranked["Status"] == "Qualified"]
         near_qualifying = ranked[ranked["Status"] == "Near qualifying"]
-        st.subheader("Setup overview")
-        st.caption(f"{selected_exchange} universe · Daily timeframe · Six-point trend and breakout checklist")
-        summary_columns = st.columns(4)
-        summary_columns[0].metric("Entry signals", len(qualified), help="All six strategy conditions pass on the latest available close.")
-        summary_columns[1].metric("Watchlist 4+", len(near_qualifying[near_qualifying["Criteria met"] >= 4]))
-        summary_columns[2].metric("Avg. checklist", f"{ranked['Criteria met'].mean():.1f}/6")
-        summary_columns[3].metric("Symbols scanned", f"{len(ranked):,}")
+        st.subheader("Today’s scan")
+        st.caption(f"{selected_exchange} · Daily close · Six checks")
+        summary_columns = st.columns(4, vertical_alignment="top")
+        summary_columns[0].metric("Ready", len(qualified), help="All six strategy conditions pass on the latest available close.", border=True)
+        summary_columns[1].metric("Watchlist", len(near_qualifying[near_qualifying["Criteria met"] >= 4]), border=True)
+        summary_columns[2].metric("Average score", f"{ranked['Criteria met'].mean():.1f}/6", border=True)
+        summary_columns[3].metric("Scanned", f"{len(ranked):,}", border=True)
         incomplete = ranked[ranked["Data bars"] < 309]
         if not incomplete.empty:
             st.warning(f"{len(incomplete)} stock(s) have fewer than 309 trading bars and cannot fully evaluate the 220-session EMA and 90-session pullback conditions yet.")
@@ -336,7 +335,7 @@ with tab_screen:
                 "source column for details."
             )
 
-        st.subheader("Active entry signals")
+        st.subheader("Ready-to-review setups")
         if qualified.empty:
             st.info("No stocks currently meet all six entry conditions.")
         else:
@@ -507,25 +506,25 @@ with tab_screen:
 
         def color_status(value: str) -> str:
             if value == "Ready to trade":
-                return "background-color: #dcfce7; color: #166534; font-weight: 700"
+                return "background-color: #12352B; color: #A7F3D0; font-weight: 700"
             if value == "Watch closely":
-                return "background-color: #fef3c7; color: #92400e; font-weight: 700"
-            return "background-color: #fee2e2; color: #991b1b"
+                return "background-color: #3A2D12; color: #FDE68A; font-weight: 700"
+            return "background-color: #3A1820; color: #FECDD3"
 
         def color_pass(value: str) -> str:
-            return "background-color: #dcfce7; color: #166534; font-weight: 700" if value == "PASS" else "background-color: #fee2e2; color: #991b1b"
+            return "background-color: #12352B; color: #A7F3D0; font-weight: 700" if value == "PASS" else "background-color: #252B35; color: #94A3B8"
 
         def color_score(value: int) -> str:
             score_colors = {
-                0: ("#fee2e2", "#991b1b"),
-                1: ("#fee2e2", "#991b1b"),
-                2: ("#ffedd5", "#9a3412"),
-                3: ("#fef3c7", "#92400e"),
-                4: ("#fef3c7", "#92400e"),
-                5: ("#dcfce7", "#166534"),
-                6: ("#bbf7d0", "#14532d"),
+                0: ("#3A1820", "#FECDD3"),
+                1: ("#3A1820", "#FECDD3"),
+                2: ("#3A2814", "#FED7AA"),
+                3: ("#3A2D12", "#FDE68A"),
+                4: ("#3A2D12", "#FDE68A"),
+                5: ("#12352B", "#A7F3D0"),
+                6: ("#12352B", "#A7F3D0"),
             }
-            background, text = score_colors.get(int(value), ("#f3f4f6", "#374151"))
+            background, text = score_colors.get(int(value), ("#252B35", "#CBD5E1"))
             return f"background-color: {background}; color: {text}; font-weight: 700"
 
         def style_screen(frame: pd.DataFrame):
@@ -537,7 +536,7 @@ with tab_screen:
                 .format("{:.2f}", subset=["Close", "SMA 50", "SMA 150", "EMA 220", "220 EMA exit", "52-week low"])
             )
 
-        st.subheader("Top setups to review")
+        st.subheader("Best candidates")
         top_setups = ranked.head(10)[
             ["Exchange", "Index", "Symbol", "Signal date", "Close", "Currency", "Price source", "Criteria met", "Readiness", "Missing criteria"]
         ].rename(
@@ -555,7 +554,7 @@ with tab_screen:
             width="stretch",
             alt="Top ten stocks ranked by swing strategy checks passed",
         )
-        st.caption("This is a research shortlist, not a buy recommendation. Review the missing checks and your own risk plan before trading.")
+        st.caption("Shortlist only — review the missing checks and your risk plan before trading.")
 
         with st.expander("Detailed strategy checklist", expanded=False):
             st.caption("PASS means a rule is met on the latest available daily close; WAIT means it is not yet met.")

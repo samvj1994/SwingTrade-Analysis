@@ -1,4 +1,4 @@
-"""Download daily equity data from Groww or Yahoo Finance.
+"""Download daily equity data from SAHI or Yahoo Finance.
 
 Place ``nifty50_symbols.csv`` beside this script, then run:
 
@@ -21,6 +21,7 @@ import pandas as pd
 import yfinance as yf
 
 from groww_connection import get_groww_client
+from sahi_connection import get_sahi_market_client
 
 
 DEFAULT_START_DATE = "2025-01-01"
@@ -49,6 +50,17 @@ class GrowwHistoricalClient(Protocol):
         candle_interval: str,
         timeout: int,
     ) -> dict[str, object]: ...
+
+
+class SahiHistoricalClient(Protocol):
+    def daily_candles(
+        self,
+        symbol: str,
+        exchange: str,
+        start_date: str,
+        end_date: str | None,
+        reference: str = "",
+    ) -> pd.DataFrame: ...
 
 
 class GrowwRequestPacer:
@@ -142,9 +154,18 @@ def download_market_symbol(
     suffix: str,
     provider: str = "yahoo",
     groww_client: GrowwHistoricalClient | None = None,
+    sahi_client: SahiHistoricalClient | None = None,
     request_pacer: GrowwRequestPacer | None = None,
 ) -> tuple[pd.DataFrame, str]:
     """Download a symbol from Groww or Yahoo, with an NSE fallback for Yahoo BSE data."""
+    if provider == "sahi":
+        if suffix not in (".NS", ".BO"):
+            raise ValueError("SAHI historical data supports NSE/BSE symbols, not US stocks.")
+        if sahi_client is None:
+            raise ValueError("A SAHI client is required for SAHI historical data.")
+        exchange = "NSE" if suffix == ".NS" else "BSE"
+        return sahi_client.daily_candles(symbol, exchange, start_date, end_date, yahoo_ticker), f"SAHI API ({exchange})"
+
     if provider == "groww":
         if suffix not in (".NS", ".BO"):
             raise ValueError("Groww historical data supports NSE/BSE symbols, not US stocks.")
@@ -300,8 +321,13 @@ def main(
         YFINANCE_CACHE_DIR.mkdir(parents=True, exist_ok=True)
         yf.set_tz_cache_location(str(YFINANCE_CACHE_DIR))
         groww_client = None
-    else:
+        sahi_client = None
+    elif provider == "groww":
         groww_client = get_groww_client()
+        sahi_client = None
+    else:
+        groww_client = None
+        sahi_client = get_sahi_market_client()
     request_pacer = GrowwRequestPacer() if provider == "groww" else None
     symbols = read_symbols(symbols_file)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -318,6 +344,7 @@ def main(
                 suffix,
                 provider=provider,
                 groww_client=groww_client,
+                sahi_client=sahi_client,
                 request_pacer=request_pacer,
             )
             if provider == "groww" or suffix == ".BO":
@@ -351,9 +378,9 @@ if __name__ == "__main__":
     parser.add_argument("--suffix", choices=[".NS", ".BO", ""], default=".NS")
     parser.add_argument(
         "--provider",
-        choices=["groww", "yahoo"],
-        default="yahoo",
-        help="Market-data source. Groww supports NSE/BSE; Yahoo is used for Nasdaq-100.",
+        choices=["sahi", "groww", "yahoo"],
+        default="sahi",
+        help="Market-data source. SAHI is used for NSE/BSE analysis; Groww is retained for portfolio holdings.",
     )
     args = parser.parse_args()
     raise SystemExit(

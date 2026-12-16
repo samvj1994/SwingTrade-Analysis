@@ -25,8 +25,8 @@ def main() -> int:
     status_path.write_text(json.dumps({"date": now.date().isoformat(), "state": "running"}))
     end = (now.date() + timedelta(days=1)).isoformat()
     jobs = [
-        ("NIFTY 50", ROOT / "nifty50_symbols.csv", DATA, ".NS", "groww"),
-        ("SENSEX", ROOT / "sensex_symbols.csv", DATA / "BSE", ".BO", "groww"),
+        ("NIFTY 50", ROOT / "nifty50_symbols.csv", DATA, ".NS", "sahi"),
+        ("SENSEX", ROOT / "sensex_symbols.csv", DATA / "BSE", ".BO", "sahi"),
         ("Nasdaq-100", ROOT / "nasdaq100_symbols.csv", DATA / "NASDAQ", "", "yahoo"),
     ]
     failures = []
