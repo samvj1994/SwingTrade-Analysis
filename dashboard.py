@@ -26,6 +26,7 @@ from groww_portfolio import (
     stock_quote_symbols,
 )
 from strategy import BacktestConfig, load_market_data
+from setup_analysis import analyze_strategy_setups, save_strategy_setups
 from trade_journal import (
     load_portfolio_inclusions,
     save_portfolio_inclusions,
@@ -38,6 +39,7 @@ SENSEX_DIR = DATA_DIR / "BSE"
 NASDAQ_DIR = DATA_DIR / "NASDAQ"
 TELEGRAM_BOT_TOKEN = ""
 TELEGRAM_CHAT_ID = ""
+JOURNAL_DB = DATA_DIR / "trade_journal.sqlite3"
 
 
 def load_dotenv() -> None:
@@ -270,6 +272,7 @@ for symbol, data in market_data.items():
         "Status": "Qualified" if bool(latest["Entry_Signal"]) else "Near qualifying",
         "Readiness": "Ready to trade" if bool(latest["Entry_Signal"]) else ("Watch closely" if int(latest["Criteria_Met"]) >= 4 else "Needs more confirmation"),
         "Signal date": indian_date(latest["Date"]),
+        "Signal date ISO": pd.Timestamp(latest["Date"]).strftime("%Y-%m-%d"),
         "Close": latest["Close"],
         "Price source": latest.get("Price source", "Yahoo Finance"),
         "Reference entry": latest["Close"],
@@ -376,6 +379,95 @@ with tab_screen:
                 f"the backtest enters at the next session's open. The illustrative stop shown is {stop_loss_pct:.0%} below that close; "
                 "recalculate it from the actual entry fill. The 220 EMA is a moving exit trigger: a close below it queues a sell for "
                 "the next session's open. The actual exit fill is not known in advance, and there is no fixed profit target."
+            )
+
+        setup_rows = [
+            {
+                "Signal date": row["Signal date ISO"],
+                "Market key": f"{row['Exchange']}/{row['Index']}/{row['Symbol']}",
+                "Exchange": row["Exchange"],
+                "Index": row["Index"],
+                "Symbol": row["Symbol"],
+                "Signal close": row["Reference entry"],
+                "Stop loss percent": stop_loss_pct,
+                "Currency": row["Currency"],
+            }
+            for row in qualified.to_dict(orient="records")
+        ]
+        save_strategy_setups(JOURNAL_DB, setup_rows)
+        setup_analysis = analyze_strategy_setups(JOURNAL_DB, market_data)
+
+        st.subheader("Setup outcome analysis")
+        if setup_analysis.empty:
+            st.info("No setup outcomes have been recorded yet.")
+        else:
+            closed = setup_analysis[setup_analysis["Status"] == "Closed"]
+            stop_hits = closed["Stop triggered"].fillna(False).astype(bool)
+            setup_metrics = st.columns(5)
+            setup_metrics[0].metric("Recorded setups", len(setup_analysis), border=True)
+            setup_metrics[1].metric("Closed trades", len(closed), border=True)
+            setup_metrics[2].metric(
+                "Win rate",
+                f"{(closed['Result'] == 'Win').mean() * 100:.1f}%"
+                if not closed.empty else "Unavailable",
+                border=True,
+            )
+            setup_metrics[3].metric(
+                "Stop-loss hits",
+                f"{stop_hits.mean() * 100:.1f}%"
+                if not closed.empty else "Unavailable",
+                border=True,
+            )
+            setup_metrics[4].metric(
+                "Average return",
+                f"{closed['Return %'].mean():+.2f}%"
+                if not closed.empty else "Unavailable",
+                border=True,
+            )
+
+            display_outcomes = setup_analysis[
+                [
+                    "Market",
+                    "Symbol",
+                    "Signal date",
+                    "Entry date",
+                    "Entry price",
+                    "Actual stop",
+                    "Stop triggered",
+                    "Exit date",
+                    "Exit price",
+                    "Exit reason",
+                    "Return %",
+                    "Result",
+                    "Status",
+                ]
+            ].copy()
+            display_outcomes["Signal date"] = display_outcomes["Signal date"].dt.strftime(
+                "%d-%m-%Y"
+            )
+            for column in ("Entry date", "Exit date"):
+                display_outcomes[column] = pd.to_datetime(
+                    display_outcomes[column], errors="coerce"
+                ).dt.strftime("%d-%m-%Y")
+            st.dataframe(
+                display_outcomes.style.format(
+                    {
+                        "Entry price": "{:,.2f}",
+                        "Actual stop": "{:,.2f}",
+                        "Exit price": "{:,.2f}",
+                        "Return %": "{:+.2f}",
+                    },
+                    na_rep="—",
+                ),
+                hide_index=True,
+                width="stretch",
+                alt="Recorded strategy setups evaluated for entry, stop-loss, exit, and win/loss outcome",
+            )
+            st.caption(
+                "A setup is entered at the next available session open. The actual stop is "
+                "8% below that entry. A stop is triggered by the intraday low; otherwise "
+                "a close below the 220 EMA queues an exit at the next session open. "
+                "Pending and open setups are not yet wins or losses."
             )
 
         chart_columns = st.columns(2)
@@ -577,7 +669,7 @@ with tab_screen:
 with tab_journal:
     st.subheader("Current stock positions")
     st.caption("Only current stock holdings are shown. F&O, orders, completed trades, and transaction history are excluded.")
-    journal_db = DATA_DIR / "trade_journal.sqlite3"
+    journal_db = JOURNAL_DB
     if st.button("Fetch current positions from Groww", type="primary", key="journal_fetch_positions"):
         try:
             with st.spinner("Fetching current stock holdings..."):
